@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0"/>
+<title>Aegis OTC — Private Escrow</title>
+<script src="https://unpkg.com/@solana/web3.js@1.87.6/lib/index.iife.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07070e;
+  --w:#ffffff;
+  --ow:#e2e2de;
+  --mu:#5a5a6a;
+  --dm:#1a1a2a;
+  --glass:rgba(255,255,255,0.04);
+  --gb:rgba(255,255,255,0.08);
+  --gh:rgba(255,255,255,0.06);
+  --blue:#4f9fff;
+  --cyan:#00d4ff;
+  --green:#2deba8;
+  --amber:#f59e0b;
+  --red:#ff4d6d;
+  --purple:#a78bfa;
+  --nav-h:50px;
+  --sidebar-w:210px;
+}
+
+html{font-size:13px}
+html,body{height:100%;background:var(--bg);color:var(--ow);font-family:'DM Sans',sans-serif;line-height:1.6;overflow:hidden}
+
+/* ── BG ── */
+.bg{position:fixed;inset:0;pointer-events:none;z-index:0}
+.bg-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.015) 1px,transparent 1px);background-size:52px 52px}
+.bg-stars{position:absolute;inset:0;background-image:
+  radial-gradient(1px 1px at 12% 8%,rgba(255,255,255,.55) 0%,transparent 100%),
+  radial-gradient(1.5px 1.5px at 35% 5%,rgba(255,255,255,.4) 0%,transparent 100%),
+  radial-gradient(1px 1px at 68% 14%,rgba(255,255,255,.45) 0%,transparent 100%),
+  radial-gradient(1px 1px at 85% 3%,rgba(255,255,255,.3) 0%,transparent 100%),
+  radial-gradient(1px 1px at 92% 20%,rgba(255,255,255,.4) 0%,transparent 100%),
+  radial-gradient(1.5px 1.5px at 5% 30%,rgba(255,255,255,.3) 0%,transparent 100%),
+  radial-gradient(1px 1px at 55% 38%,rgba(255,255,255,.2) 0%,transparent 100%),
+  radial-gradient(1px 1px at 78% 45%,rgba(255,255,255,.35) 0%,transparent 100%)}
+.bg-orb{position:absolute;border-radius:50%;filter:blur(100px);animation:ob 10s ease-in-out infinite}
+.o1{width:800px;height:600px;bottom:-300px;left:10%;background:rgba(79,159,255,.055)}
+.o2{width:600px;height:400px;top:-100px;right:-50px;background:rgba(0,212,255,.035);animation-delay:-3.5s}
+.o3{width:400px;height:280px;top:35%;left:-80px;background:rgba(167,139,250,.03);animation-delay:-7s}
+.o4{width:350px;height:250px;bottom:20%;right:10%;background:rgba(45,235,168,.025);animation-delay:-5s}
+@keyframes ob{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+
+/* ── SHELL ── */
+.shell{position:relative;z-index:1;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── NAV ── */
+nav{height:var(--nav-h);display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--gb);background:rgba(7,7,14,.88);backdrop-filter:blur(28px);flex-shrink:0;gap:8px}
+.logo{display:flex;align-items:center;gap:9px;font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:var(--w);letter-spacing:-.02em;cursor:default;flex-shrink:0}
+.logo-box{width:24px;height:24px;background:linear-gradient(135deg,rgba(79,159,255,.9),rgba(0,212,255,.7));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px}
+.nav-mid{display:flex;align-items:center;gap:2px;flex:1;justify-content:center}
+.ntab{padding:5px 12px;border-radius:6px;font-size:11.5px;font-weight:500;color:var(--mu);cursor:pointer;transition:all .15s;border:none;background:none;font-family:'DM Sans',sans-serif;white-space:nowrap}
+.ntab:hover{color:var(--ow);background:rgba(255,255,255,.04)}
+.ntab.on{color:var(--w);background:rgba(255,255,255,.07)}
+.nav-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.wallet-chip{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:7px;background:var(--glass);border:1px solid var(--gb);font-size:11px;font-family:'DM Mono',monospace;color:var(--ow);cursor:pointer;transition:all .2s;white-space:nowrap}
+.wallet-chip:hover{background:var(--gh);border-color:rgba(255,255,255,.14)}
+.wdot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);flex-shrink:0}
+.wdot.err{background:var(--red);box-shadow:0 0 6px var(--red)}
+.shield-chip{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:7px;background:rgba(45,235,168,.08);border:1px solid rgba(45,235,168,.17);font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--green);white-space:nowrap}
+.hamburger{display:none;flex-direction:column;gap:4px;cursor:pointer;padding:6px;background:none;border:none}
+.hamburger span{width:20px;height:1.5px;background:var(--ow);border-radius:1px;transition:all .2s}
+
+/* ── PAGES ── */
+.page{display:none;flex:1;overflow-y:auto;overflow-x:hidden;min-height:0}
+.page.on{display:flex;flex-direction:column}
+.page::-webkit-scrollbar{width:3px}
+.page::-webkit-scrollbar-thumb{background:rgba(255,255,255,.07);border-radius:2px}
+
+@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.fi{animation:fi .28s ease both}
+@keyframes bk{0%,100%{opacity:1}50%{opacity:.3}}
+.blink{animation:bk 1.8s ease-in-out infinite}
+
+/* ── WALLET CONNECT PAGE ── */
+#pg-wallet{align-items:center;justify-content:center}
+.wc-box{text-align:center;max-width:380px;width:100%;padding:28px 20px;margin:auto}
+.wc-icon{width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,rgba(79,159,255,.18),rgba(0,212,255,.1));border:1px solid rgba(79,159,255,.28);display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 18px}
+.wc-title{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--w);letter-spacing:-.03em;margin-bottom:8px}
+.wc-sub{font-size:12px;color:var(--mu);line-height:1.65;margin-bottom:24px;max-width:280px;margin-left:auto;margin-right:auto}
+.wlist{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.w-opt{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;background:var(--glass);border:1px solid var(--gb);cursor:pointer;transition:all .2s;text-align:left}
+.w-opt:hover{background:var(--gh);border-color:rgba(255,255,255,.15);transform:translateY(-1px)}
+.w-opt.loading{opacity:.5;pointer-events:none}
+.wi{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.wi-a{background:rgba(130,80,255,.15)}.wi-b{background:rgba(0,212,255,.1)}.wi-c{background:rgba(79,159,255,.12)}
+.wn{font-size:13px;font-weight:600;color:var(--w)}.wd{font-size:10px;color:var(--mu)}
+.warr{margin-left:auto;color:var(--mu)}
+.wc-note{font-size:10px;color:var(--mu);display:flex;align-items:center;justify-content:center;gap:5px}
+.gd{width:4px;height:4px;border-radius:50%;background:var(--green)}
+.wc-devnet{font-size:10px;color:rgba(245,158,11,.7);margin-top:10px;padding:6px 10px;border-radius:6px;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.12)}
+
+/* ── HOME DASHBOARD ── */
+#pg-home{align-items:stretch}
+.home-inner{flex:1;display:grid;grid-template-columns:var(--sidebar-w) 1fr;min-height:0;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{border-right:1px solid var(--gb);background:rgba(7,7,14,.5);backdrop-filter:blur(20px);padding:14px 0;display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0;transition:transform .25s ease}
+.sidebar::-webkit-scrollbar{display:none}
+.sb-sec{padding:0 10px;margin-bottom:18px}
+.sb-lbl{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);padding:0 8px;margin-bottom:6px;display:block}
+.sb-item{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:7px;font-size:12px;font-weight:500;color:var(--mu);cursor:pointer;transition:all .15s}
+.sb-item:hover{color:var(--ow);background:rgba(255,255,255,.04)}
+.sb-item.on{color:var(--w);background:rgba(79,159,255,.1);border:1px solid rgba(79,159,255,.15)}
+.sb-ico{font-size:13px;width:15px;text-align:center;flex-shrink:0}
+.sb-ct{margin-left:auto;padding:1px 5px;border-radius:3px;font-size:9px;font-weight:700}
+.sb-ct.bl{background:rgba(79,159,255,.15);color:var(--blue)}
+.sb-ct.am{background:rgba(245,158,11,.13);color:var(--amber)}
+.rep-card{margin:0 10px;padding:12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--gb)}
+.rc-lbl{font-size:9px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--mu);margin-bottom:4px}
+.rc-score{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--w);line-height:1}
+.rc-sub{font-size:10px;color:var(--green);margin-bottom:10px}
+.rc-bar-t{height:2px;background:rgba(255,255,255,.07);border-radius:1px;margin-bottom:11px}
+.rc-bar{height:2px;background:linear-gradient(90deg,var(--green),var(--cyan));border-radius:1px;width:91%}
+.rc-stat{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px}
+.rc-stat:last-child{border-bottom:none}
+.rc-k{color:var(--mu)}.rc-v{font-family:'DM Mono',monospace;color:var(--ow);font-weight:500}
+
+/* MAIN PANEL */
+.main-panel{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.main-panel::-webkit-scrollbar{width:3px}
+.main-panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.07);border-radius:2px}
+.top-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.top-h{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--w);letter-spacing:-.02em}
+.top-sub{font-size:11px;color:var(--mu);margin-top:2px}
+.btn-new{display:flex;align-items:center;gap:7px;padding:8px 16px;border-radius:8px;background:var(--w);color:#07070e;border:none;font-family:'Syne',sans-serif;font-size:12px;font-weight:800;cursor:pointer;transition:all .2s;flex-shrink:0;letter-spacing:-.01em;white-space:nowrap}
+.btn-new:hover{background:rgba(255,255,255,.9);transform:translateY(-1px)}
+
+/* METRICS */
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.mc{background:var(--glass);border:1px solid var(--gb);border-radius:10px;padding:12px 13px;transition:all .2s;min-width:0}
+.mc:hover{background:var(--gh);border-color:rgba(255,255,255,.13)}
+.mc-lbl{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin-bottom:5px}
+.mc-val{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--w);letter-spacing:-.02em;line-height:1;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-sub{font-size:10px}
+.up{color:var(--green)}.dn{color:var(--red)}.nt{color:var(--mu)}
+
+/* PRIVACY RAIL */
+.priv-rail{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:9px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.05);overflow-x:auto;flex-shrink:0}
+.priv-rail::-webkit-scrollbar{display:none}
+.pr-logo{font-family:'Syne',sans-serif;font-size:9px;font-weight:700;color:var(--mu);letter-spacing:.1em;text-transform:uppercase;border:1px solid rgba(255,255,255,.09);padding:2px 6px;border-radius:3px;flex-shrink:0}
+.pr-steps{display:flex;align-items:center;gap:4px;flex:1;overflow:hidden}
+.pr-s{display:flex;align-items:center;gap:2px;font-size:9px;padding:2px 7px;border-radius:3px;white-space:nowrap;flex-shrink:0}
+.pr-s.done{color:rgba(45,235,168,.8);background:rgba(45,235,168,.07)}
+.pr-s.live{color:rgba(79,159,255,.9);background:rgba(79,159,255,.08)}
+.pr-s.off{color:var(--mu);background:rgba(255,255,255,.03)}
+.pr-d{width:4px;height:4px;border-radius:50%;background:currentColor;flex-shrink:0}
+.pr-sep{color:var(--dm);font-size:9px;flex-shrink:0}
+.pr-tags{display:flex;gap:5px;margin-left:auto;flex-shrink:0}
+.ptag{padding:2px 7px;border-radius:3px;font-size:9px;font-weight:700;white-space:nowrap}
+.pt-b{background:rgba(79,159,255,.1);border:1px solid rgba(79,159,255,.17);color:rgba(120,180,255,.9)}
+.pt-g{background:rgba(45,235,168,.08);border:1px solid rgba(45,235,168,.17);color:rgba(45,235,168,.9)}
+.pt-p{background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.17);color:rgba(190,165,255,.9)}
+.pt-a{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.18);color:rgba(245,158,11,.9)}
+
+/* DASH GRID */
+.dash-grid{display:grid;grid-template-columns:1fr 290px;gap:12px;flex:1;min-height:0}
+.left-col{display:flex;flex-direction:column;gap:11px;min-height:0;overflow:hidden}
+.right-col{display:flex;flex-direction:column;gap:11px;min-height:0;overflow:hidden}
+
+/* PANEL CARD */
+.panel-card{background:rgba(10,10,20,.88);border:1px solid var(--gb);border-radius:12px;overflow:hidden;backdrop-filter:blur(20px)}
+.pc-hd{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.05);background:rgba(255,255,255,.02);flex-shrink:0;gap:8px;flex-wrap:wrap}
+.pc-title{font-family:'Syne',sans-serif;font-size:11.5px;font-weight:800;color:var(--w);letter-spacing:-.01em}
+.pc-action{font-size:10px;color:var(--blue);cursor:pointer;font-weight:500;white-space:nowrap}
+
+/* STATUS PILLS */
+.sp{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:4px;font-size:9px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.sp-am{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.2);color:var(--amber)}
+.sp-bl{background:rgba(79,159,255,.1);border:1px solid rgba(79,159,255,.19);color:var(--blue)}
+.sp-gn{background:rgba(45,235,168,.1);border:1px solid rgba(45,235,168,.19);color:var(--green)}
+.sp-rd{background:rgba(255,77,109,.1);border:1px solid rgba(255,77,109,.19);color:var(--red)}
+.sp-dot{width:4px;height:4px;border-radius:50%;background:currentColor}
+
+/* DEAL ROWS */
+.deal-row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.04);transition:background .15s}
+.deal-row:hover{background:rgba(255,255,255,.022)}
+.deal-row:last-child{border-bottom:none}
+.dr-ico{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.dr-am{background:rgba(245,158,11,.12)}.dr-bl{background:rgba(79,159,255,.12)}.dr-gn{background:rgba(45,235,168,.1)}
+.dr-main{flex:1;min-width:0}
+.dr-name{font-size:12px;font-weight:600;color:var(--ow);display:flex;align-items:center;gap:6px;margin-bottom:2px;flex-wrap:wrap}
+.dr-meta{font-size:10px;color:var(--mu);font-family:'DM Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-right{text-align:right;flex-shrink:0}
+.dr-amt{font-family:'DM Mono',monospace;font-size:11px;font-weight:500;color:var(--w);margin-bottom:2px}
+.dr-time{font-size:10px;font-family:'DM Mono',monospace;color:var(--amber)}
+.dr-time.done-c{color:var(--green)}.dr-time.pend-c{color:var(--mu)}
+
+/* TX HISTORY */
+.tx-head{display:grid;grid-template-columns:1.2fr .8fr 90px 70px 80px;padding:7px 14px;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);border-bottom:1px solid rgba(255,255,255,.05);flex-shrink:0}
+.tx-row{display:grid;grid-template-columns:1.2fr .8fr 90px 70px 80px;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.03);font-size:11px;align-items:center;transition:background .15s}
+.tx-row:hover{background:rgba(255,255,255,.02)}
+.tx-row:last-child{border-bottom:none}
+.tx-pair{font-weight:600;color:var(--ow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-id{font-family:'DM Mono',monospace;color:var(--mu);font-size:10px}
+.tx-sz{font-family:'DM Mono',monospace;color:var(--w)}
+.tx-date{color:var(--mu);font-size:10px}
+
+/* ORDER BOOK */
+.ob-row{display:flex;align-items:center;gap:7px;padding:8px 13px;border-bottom:1px solid rgba(255,255,255,.03);font-size:11px;transition:background .15s;cursor:pointer}
+.ob-row:hover{background:rgba(255,255,255,.025)}
+.ob-row:last-child{border-bottom:none}
+.ob-rank{color:var(--mu);font-family:'DM Mono',monospace;font-size:10px;width:13px;flex-shrink:0}
+.ob-pair{flex:1;font-weight:600;color:var(--ow)}
+.ob-rep{padding:2px 5px;border-radius:3px;font-size:9px;font-weight:700}
+.ob-rep.hi{background:rgba(45,235,168,.09);color:var(--green)}.ob-rep.md{background:rgba(245,158,11,.09);color:var(--amber)}
+.ob-sz{font-family:'DM Mono',monospace;color:var(--mu);font-size:10px}
+.ob-btn{padding:2px 8px;border-radius:4px;background:rgba(79,159,255,.1);border:1px solid rgba(79,159,255,.2);font-size:9px;font-weight:700;color:var(--blue);cursor:pointer;transition:all .15s;flex-shrink:0}
+.ob-btn:hover{background:rgba(79,159,255,.2)}
+
+/* FEED */
+.feed-item{display:flex;align-items:center;gap:8px;padding:8px 13px;border-bottom:1px solid rgba(255,255,255,.03);font-size:11px;transition:background .15s}
+.feed-item:hover{background:rgba(255,255,255,.02)}
+.feed-item:last-child{border-bottom:none}
+.fi-ico{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.fii-g{background:rgba(45,235,168,.1)}.fii-a{background:rgba(245,158,11,.1)}.fii-b{background:rgba(79,159,255,.1)}
+.fi-info{flex:1;min-width:0}
+.fi-pair{font-weight:600;color:var(--ow);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi-meta{font-size:9px;color:var(--mu);font-family:'DM Mono',monospace}
+.fi-right{text-align:right;flex-shrink:0}
+.fi-amt{font-family:'DM Mono',monospace;font-size:10px;color:var(--w)}
+.fi-time{font-size:9px;color:var(--mu);margin-top:1px}
+
+/* VAULT CARD */
+.vault-inner{padding:11px 14px}
+.vault-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px}
+.vault-row:last-child{border-bottom:none}
+.vk{color:var(--mu)}.vv{font-family:'DM Mono',monospace;color:var(--ow);font-weight:500}
+
+/* BLUR */
+.bv{filter:blur(4.5px);cursor:pointer;transition:filter .28s;user-select:none}
+.bv:hover{filter:blur(0)!important}
+
+/* ── FORM PAGES ── */
+.form-shell{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:24px 20px;overflow-y:auto}
+.form-shell::-webkit-scrollbar{width:3px}
+.form-shell::-webkit-scrollbar-thumb{background:rgba(255,255,255,.07);border-radius:2px}
+.fw{width:100%;max-width:490px}
+.back-btn{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--mu);cursor:pointer;margin-bottom:18px;transition:color .2s;background:none;border:none;padding:0;font-family:'DM Sans',sans-serif}
+.back-btn:hover{color:var(--ow)}
+.form-tag{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(79,159,255,.8);margin-bottom:7px;display:block}
+.form-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--w);letter-spacing:-.03em;margin-bottom:5px}
+.form-sub{font-size:12px;color:var(--mu);line-height:1.65;margin-bottom:18px}
+.sdots{display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:16px}
+.sd{width:5px;height:5px;border-radius:50%;background:var(--dm);transition:all .3s}
+.sd.on{background:var(--blue);box-shadow:0 0 6px var(--blue)}.sd.dk{background:var(--green)}
+
+/* FIELDS */
+.field{margin-bottom:13px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px}
+.tok-row{display:grid;grid-template-columns:2fr 1fr;gap:9px}
+label{display:block;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);margin-bottom:5px}
+input,select,textarea{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--gb);border-radius:8px;padding:9px 11px;font-size:12px;color:var(--ow);font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s,background .2s;-webkit-appearance:none;appearance:none}
+input:focus,select:focus,textarea:focus{border-color:rgba(79,159,255,.45);background:rgba(79,159,255,.04)}
+input::placeholder,textarea::placeholder{color:var(--mu)}
+select option{background:#0c0c1a;color:var(--ow)}
+textarea{resize:none;height:68px;line-height:1.55}
+.fhint{font-size:9.5px;color:var(--mu);margin-top:4px}
+.fhint.warn{color:rgba(245,158,11,.75)}
+
+/* DURATION */
+.dur-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.dur-opt{padding:8px 4px;border-radius:7px;background:var(--glass);border:1px solid var(--gb);text-align:center;cursor:pointer;transition:all .15s;font-size:11px;font-weight:600;color:var(--mu)}
+.dur-opt:hover{border-color:rgba(255,255,255,.14);color:var(--ow)}
+.dur-opt.sel{background:rgba(79,159,255,.11);border-color:rgba(79,159,255,.32);color:var(--blue)}
+
+/* INFO BOXES */
+.esc-box{background:rgba(45,235,168,.05);border:1px solid rgba(45,235,168,.13);border-radius:9px;padding:10px 12px;margin-bottom:13px;display:flex;gap:9px}
+.eb-dot{width:5px;height:5px;border-radius:50%;background:var(--green);flex-shrink:0;margin-top:4px;box-shadow:0 0 5px var(--green)}
+.eb-txt{font-size:11px;color:rgba(45,235,168,.8);line-height:1.6}
+.eb-txt strong{color:var(--green)}
+.warn-box{background:rgba(255,77,109,.05);border:1px solid rgba(255,77,109,.17);border-radius:9px;padding:10px 12px;margin-bottom:13px;display:flex;gap:9px}
+.wb-ico{font-size:13px;flex-shrink:0}
+.wb-txt{font-size:11px;color:rgba(255,150,165,.85);line-height:1.6}
+.wb-txt strong{color:var(--red)}
+
+/* SUMMARY CARD */
+.sum-card{background:rgba(10,10,20,.9);border:1px solid var(--gb);border-radius:9px;overflow:hidden;margin-bottom:13px}
+.sum-row{display:flex;justify-content:space-between;padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px;gap:8px}
+.sum-row:last-child{border-bottom:none}
+.sk{color:var(--mu);flex-shrink:0}.sv{font-family:'DM Mono',monospace;color:var(--ow);text-align:right;word-break:break-all}
+
+/* BUTTONS */
+.btn-primary{width:100%;padding:12px;border-radius:9px;background:var(--w);color:#07070e;border:none;font-family:'Syne',sans-serif;font-size:13px;font-weight:800;cursor:pointer;transition:all .2s;letter-spacing:-.01em;position:relative}
+.btn-primary:hover:not(:disabled){background:rgba(255,255,255,.9);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-ghost{width:100%;padding:10px;border-radius:9px;background:transparent;color:var(--ow);border:1px solid var(--gb);font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;margin-top:8px;font-family:'DM Sans',sans-serif}
+.btn-ghost:hover{background:var(--gh);border-color:rgba(255,255,255,.14)}
+.btn-spinning::after{content:'';position:absolute;right:14px;top:50%;transform:translateY(-50%);width:14px;height:14px;border:2px solid rgba(0,0,0,.2);border-top-color:#000;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:translateY(-50%) rotate(360deg)}}
+
+/* NETWORK BADGE */
+.net-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:4px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.18);font-size:9px;font-weight:700;color:var(--amber);margin-bottom:14px}
+
+/* ── CODE PAGE ── */
+#pg-code{align-items:center;justify-content:center}
+.code-box{max-width:440px;width:100%;padding:28px 20px;margin:auto;text-align:center}
+.code-icon{width:52px;height:52px;border-radius:13px;background:rgba(79,159,255,.1);border:1px solid rgba(79,159,255,.24);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 16px}
+.code-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--w);letter-spacing:-.03em;margin-bottom:7px}
+.code-sub{font-size:12px;color:var(--mu);line-height:1.65;margin-bottom:18px}
+.code-display{position:relative;margin-bottom:12px}
+.code-str{font-family:'DM Mono',monospace;font-size:12px;font-weight:500;letter-spacing:.07em;color:var(--w);padding:14px 16px;background:rgba(0,0,0,.42);border:1px solid var(--gb);border-radius:10px;word-break:break-all;line-height:1.65;filter:blur(9px);transition:filter .4s;user-select:none;cursor:pointer}
+.code-str.rev{filter:blur(0);user-select:all;cursor:default}
+.code-ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;cursor:pointer}
+.code-ov.gone{display:none}
+.co-tap{font-size:12px;font-weight:600;color:rgba(79,159,255,.9)}.co-w{font-size:9px;color:var(--mu)}
+.code-acts{gap:8px;margin-bottom:10px}
+.copy-btn{flex:1;padding:10px;border-radius:8px;background:rgba(79,159,255,.1);border:1px solid rgba(79,159,255,.23);color:rgba(120,180,255,.9);font-size:11px;font-weight:600;cursor:pointer;transition:all .2s;font-family:'DM Sans',sans-serif}
+.copy-btn:hover{background:rgba(79,159,255,.18)}
+.copy-btn.done{background:rgba(45,235,168,.1);border-color:rgba(45,235,168,.23);color:var(--green)}
+.code-once{font-size:10px;color:var(--mu);margin-bottom:12px;display:none}
+.code-sum{background:var(--glass);border:1px solid var(--gb);border-radius:9px;padding:10px 12px;text-align:left;margin-bottom:13px}
+.cs-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px;gap:8px}
+.cs-row:last-child{border-bottom:none}
+.csk{color:var(--mu);flex-shrink:0}.csv{font-family:'DM Mono',monospace;color:var(--ow);text-align:right}
+.tx-link{font-size:10px;color:var(--blue);text-decoration:none;word-break:break-all}
+.tx-link:hover{text-decoration:underline}
+
+/* ── DEAL VIEW ── */
+#pg-enter-code{align-items:center;justify-content:center}
+#pg-deal{align-items:center;justify-content:center}
+.deal-wrap{max-width:490px;width:100%;padding:22px 18px;overflow-y:auto}
+.deal-wrap::-webkit-scrollbar{display:none}
+.deal-card{background:rgba(10,10,20,.9);border:1px solid var(--gb);border-radius:12px;overflow:hidden;margin-bottom:11px}
+.dc-hd{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.05);background:rgba(255,255,255,.02);gap:8px;flex-wrap:wrap}
+.dc-id{font-family:'DM Mono',monospace;font-size:10px;color:var(--mu)}
+.timer-strip{display:flex;align-items:center;gap:9px;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.05);background:rgba(245,158,11,.03)}
+.ts-lbl{font-size:10px;color:rgba(245,158,11,.7);flex-shrink:0}
+.ts-time{font-family:'DM Mono',monospace;font-size:14px;font-weight:500;color:var(--amber);letter-spacing:.06em;flex-shrink:0}
+.ts-track{flex:1;height:2px;background:rgba(255,255,255,.07);border-radius:1px}
+.ts-bar{height:2px;background:linear-gradient(90deg,var(--green),var(--amber),var(--red));border-radius:1px;transition:width 1s linear}
+.dc-body{padding:12px 14px}
+.dc-parties{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-bottom:11px}
+.pb{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:9px;padding:10px 11px}
+.pb-lbl{font-size:8px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--mu);margin-bottom:4px}
+.pb-name{font-size:12px;font-weight:600;color:var(--w)}.pb-addr{font-size:9px;font-family:'DM Mono',monospace;color:var(--mu);word-break:break-all}
+.pb-amt{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:var(--w);margin-top:6px;letter-spacing:-.02em}
+.pb-usd{font-size:9px;color:var(--mu);font-family:'DM Mono',monospace}
+.dc-arrow{text-align:center;color:var(--mu);font-size:15px}
+.dc-tags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.u-rail{display:flex;align-items:center;gap:5px;padding:7px 11px;border-radius:7px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.05);overflow-x:auto;margin-bottom:10px}
+.u-rail::-webkit-scrollbar{display:none}
+.u-logo{font-family:'Syne',sans-serif;font-size:8px;font-weight:700;color:var(--mu);letter-spacing:.1em;text-transform:uppercase;border:1px solid rgba(255,255,255,.09);padding:2px 5px;border-radius:3px;flex-shrink:0}
+.u-s{display:flex;align-items:center;gap:2px;font-size:8.5px;padding:2px 6px;border-radius:3px;white-space:nowrap;flex-shrink:0}
+.u-s.done{color:rgba(45,235,168,.8);background:rgba(45,235,168,.07)}.u-s.live{color:rgba(79,159,255,.9);background:rgba(79,159,255,.08)}.u-s.pend{color:var(--mu);background:rgba(255,255,255,.03)}
+.u-dot{width:3px;height:3px;border-radius:50%;background:currentColor;flex-shrink:0}.u-sep{color:var(--dm);font-size:8px;flex-shrink:0}
+.upload-zone{border:1px dashed rgba(255,255,255,.11);border-radius:9px;padding:14px;text-align:center;cursor:pointer;transition:all .2s;position:relative;margin-bottom:11px}
+.upload-zone:hover{border-color:rgba(79,159,255,.38);background:rgba(79,159,255,.03)}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.uz-ico{font-size:16px;margin-bottom:4px;opacity:.55}.uz-txt{font-size:11px;color:var(--mu)}.uz-txt strong{color:var(--ow)}
+.uz-prev{display:none;font-size:10px;color:var(--green);margin-top:4px}
+
+/* ── MOBILE OVERLAY SIDEBAR ── */
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;backdrop-filter:blur(4px)}
+.sidebar-overlay.on{display:block}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:20px;right:20px;z-index:999;padding:9px 14px;border-radius:9px;font-size:11px;font-weight:600;transform:translateY(46px);opacity:0;transition:all .28s;pointer-events:none;max-width:280px}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* ── LOADING SCREEN ── */
+.loader{position:fixed;inset:0;background:var(--bg);z-index:200;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;transition:opacity .4s}
+.loader.gone{opacity:0;pointer-events:none}
+.loader-logo{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--w)}
+.loader-bar{width:160px;height:2px;background:rgba(255,255,255,.07);border-radius:1px;overflow:hidden}
+.loader-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--cyan));border-radius:1px;animation:lf 1.6s ease-in-out infinite}
+@keyframes lf{0%{width:0;margin-left:0}50%{width:100%;margin-left:0}100%{width:0;margin-left:100%}}
+
+/* ── RESPONSIVE ── */
+@media(max-width:900px){
+  .metrics{grid-template-columns:repeat(3,1fr)}
+  .dash-grid{grid-template-columns:1fr}
+  .right-col{display:none}
+  :root{--sidebar-w:220px}
+}
+@media(max-width:700px){
+  :root{--sidebar-w:100vw}
+  html{font-size:12px}
+  .home-inner{grid-template-columns:1fr}
+  .sidebar{position:fixed;left:0;top:var(--nav-h);bottom:0;z-index:60;transform:translateX(-100%);width:var(--sidebar-w)}
+  .sidebar.mobile-open{transform:translateX(0)}
+  .hamburger{display:flex}
+  .nav-mid{display:none!important}
+  .shield-chip{display:none}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .tx-head,.tx-row{grid-template-columns:1.4fr 1fr 90px}
+  .tx-head>*:nth-child(4),.tx-head>*:nth-child(5),
+  .tx-row>*:nth-child(4),.tx-row>*:nth-child(5){display:none}
+  .priv-rail .pr-tags{display:none}
+  .dc-parties{grid-template-columns:1fr}
+  .dc-arrow{display:none}
+  .field-row{grid-template-columns:1fr}
+  .dur-grid{grid-template-columns:repeat(2,1fr)}
+  .top-row{flex-direction:column;gap:10px}
+  .form-shell{padding:16px 14px}
+  .fw{max-width:100%}
+  .deal-wrap{max-width:100%;padding:16px 14px}
+  .wc-box{padding:24px 16px}
+  .code-box{padding:22px 16px}
+  .main-panel{padding:14px 14px}
+}
+@media(max-width:400px){
+  .metrics{grid-template-columns:1fr 1fr}
+  .mc-val{font-size:16px}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div class="loader" id="loader">
+  <div class="loader-logo">🛡 Aegis</div>
+  <div class="loader-bar"><div class="loader-fill"></div></div>
+</div>
+
+<!-- BACKGROUND -->
+<div class="bg">
+  <div class="bg-grid"></div>
+  <div class="bg-stars"></div>
+  <div class="bg-orb o1"></div>
+  <div class="bg-orb o2"></div>
+  <div class="bg-orb o3"></div>
+  <div class="bg-orb o4"></div>
+</div>
+
+<!-- MOBILE SIDEBAR OVERLAY -->
+<div class="sidebar-overlay" id="sb-overlay" onclick="closeSidebar()"></div>
+
+<div class="shell">
+
+<!-- NAV -->
+<nav>
+  <div style="display:flex;align-items:center;gap:10px">
+    <button class="hamburger" id="hamburger" onclick="toggleSidebar()" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="logo"><div class="logo-box">🛡</div>Aegis</div>
+  </div>
+  <div class="nav-mid" id="nav-mid" style="display:none">
+    <button class="ntab on" onclick="navTab(this,'pg-home')">Dashboard</button>
+    <button class="ntab" onclick="navTab(this,'pg-create')">Create Deal</button>
+    <button class="ntab" onclick="navTab(this,'pg-enter-code')">Use Code</button>
+  </div>
+  <div class="nav-right">
+    <div class="wallet-chip" id="wchip" style="display:none">
+      <div class="wdot" id="wdot"></div>
+      <span id="waddr">—</span>
+    </div>
+    <div class="shield-chip" id="schip" style="display:none">🛡 Shielded</div>
+  </div>
+</nav>
+
+<!-- ══════════ PAGE: WALLET CONNECT ══════════ -->
+<div class="page on fi" id="pg-wallet">
+  <div class="wc-box">
+    <div class="wc-icon">🛡</div>
+    <div class="wc-title">Connect Wallet</div>
+    <div class="wc-sub">Private escrow on Solana. Amounts shielded from public view via Umbra protocol layer.</div>
+    <div class="wc-devnet">⚠ Devnet mode — no real funds at risk</div>
+    <div class="wlist" style="margin-top:12px">
+      <div class="w-opt" id="wo-phantom" onclick="connectWallet('phantom')">
+        <div class="wi wi-a">👻</div>
+        <div><div class="wn">Phantom</div><div class="wd">Recommended · Solana native</div></div>
+        <div class="warr" id="wa-phantom">›</div>
+      </div>
+      <div class="w-opt" id="wo-solflare" onclick="connectWallet('solflare')">
+        <div class="wi wi-b">☀️</div>
+        <div><div class="wn">Solflare</div><div class="wd">Multi-platform · Browser & mobile</div></div>
+        <div class="warr" id="wa-solflare">›</div>
+      </div>
+      <div class="w-opt" id="wo-backpack" onclick="connectWallet('backpack')">
+        <div class="wi wi-c">🎒</div>
+        <div><div class="wn">Backpack</div><div class="wd">xNFT wallet · Multi-chain</div></div>
+        <div class="warr" id="wa-backpack">›</div>
+      </div>
+    </div>
+    <div id="wc-err" style="display:none;font-size:11px;color:var(--red);margin-bottom:10px;padding:8px 12px;border-radius:7px;background:rgba(255,77,109,.07);border:1px solid rgba(255,77,109,.18)"></div>
+    <div class="wc-note"><div class="gd"></div>Non-custodial · Solana devnet · Umbra shield layer</div>
+  </div>
+</div>
+
+<!-- ══════════ PAGE: HOME DASHBOARD ══════════ -->
+<div class="page" id="pg-home">
+  <div class="home-inner">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar" id="sidebar">
+      <div class="sb-sec">
+        <span class="sb-lbl">Activity</span>
+        <div class="sb-item on" onclick="navSb(this,'pg-home')"><span class="sb-ico">⬡</span>Dashboard<span class="sb-ct bl" id="sb-active-ct">0</span></div>
+        <div class="sb-item" onclick="navSb(this,'pg-home')"><span class="sb-ico">◎</span>Order Book<span class="sb-ct bl">14</span></div>
+        <div class="sb-item" onclick="navSb(this,'pg-home')"><span class="sb-ico">✦</span>Pending<span class="sb-ct am" id="sb-pending-ct">0</span></div>
+        <div class="sb-item" onclick="navSb(this,'pg-home')"><span class="sb-ico">◈</span>History</div>
+      </div>
+      <div class="sb-sec">
+        <span class="sb-lbl">Tools</span>
+        <div class="sb-item" onclick="navTab(document.querySelector('.ntab'),'pg-create');closeSidebar()"><span class="sb-ico">＋</span>New Deal</div>
+        <div class="sb-item" onclick="navTab(document.querySelectorAll('.ntab')[2],'pg-enter-code');closeSidebar()"><span class="sb-ico">⧉</span>Use Code</div>
+        <div class="sb-item"><span class="sb-ico">⊛</span>Viewing Keys</div>
+        <div class="sb-item"><span class="sb-ico">⟁</span>MEV Shield</div>
+        <div class="sb-item"><span class="sb-ico">◯</span>Settings</div>
+      </div>
+      <div class="rep-card">
+        <div class="rc-lbl">Rep Score</div>
+        <div class="rc-score" id="rep-score">—</div>
+        <div class="rc-sub" id="rep-sub">Computing…</div>
+        <div class="rc-bar-t"><div class="rc-bar" id="rep-bar" style="width:0%"></div></div>
+        <div class="rc-stat"><span class="rc-k">Deals closed</span><span class="rc-v" id="rc-closed">0</span></div>
+        <div class="rc-stat"><span class="rc-k">Volume (30d)</span><span class="rc-v bv" id="rc-vol">$0</span></div>
+        <div class="rc-stat"><span class="rc-k">Disputes</span><span class="rc-v" style="color:var(--green)">0</span></div>
+        <div class="rc-stat"><span class="rc-k">Network</span><span class="rc-v" style="color:var(--amber)">Devnet</span></div>
+      </div>
+    </div>
+
+    <!-- MAIN PANEL -->
+    <div class="main-panel">
+      <div class="top-row fi">
+        <div>
+          <div class="top-h" id="greet">Welcome back 👋</div>
+          <div class="top-sub">Solana Devnet · Umbra shield active · Amounts shielded on-chain</div>
+        </div>
+        <button class="btn-new" onclick="goTo('pg-create')">+ New Deal</button>
+      </div>
+
+      <!-- METRICS -->
+      <div class="metrics fi">
+        <div class="mc"><div class="mc-lbl">Total Volume</div><div class="mc-val bv" id="m-vol">$0</div><div class="mc-sub nt">All time</div></div>
+        <div class="mc"><div class="mc-lbl">Active Escrow</div><div class="mc-val bv" id="m-esc">$0</div><div class="mc-sub up" id="m-esc-sub">0 deals</div></div>
+        <div class="mc"><div class="mc-lbl">Deals Created</div><div class="mc-val" id="m-deals">0</div><div class="mc-sub nt">By you</div></div>
+        <div class="mc"><div class="mc-lbl">Wallet</div><div class="mc-val" id="m-wallet" style="font-size:13px;padding-top:4px">—</div><div class="mc-sub nt">Connected</div></div>
+        <div class="mc"><div class="mc-lbl">Rep Score</div><div class="mc-val" id="m-rep">—</div><div class="mc-sub up">Excellent</div></div>
+      </div>
+
+      <!-- PRIVACY RAIL -->
+      <div class="priv-rail fi">
+        <div class="pr-logo">Umbra</div>
+        <div class="pr-steps">
+          <div class="pr-s done"><div class="pr-d"></div>Wallet shielded</div><div class="pr-sep">›</div>
+          <div class="pr-s done" id="pr-esc"><div class="pr-d"></div>Escrow ready</div><div class="pr-sep">›</div>
+          <div class="pr-s live" id="pr-deals"><div class="pr-d"></div>Awaiting deals</div><div class="pr-sep">›</div>
+          <div class="pr-s off"><div class="pr-d"></div>Settlement</div>
+        </div>
+        <div class="pr-tags">
+          <span class="ptag pt-b">Umbra SDK</span>
+          <span class="ptag pt-g">MEV Shield</span>
+          <span class="ptag pt-p">SPL Escrow</span>
+          <span class="ptag pt-a">Devnet</span>
+        </div>
+      </div>
+
+      <!-- MAIN GRID -->
+      <div class="dash-grid fi">
+        <div class="left-col">
+
+          <!-- ACTIVE DEALS -->
+          <div class="panel-card">
+            <div class="pc-hd">
+              <span class="pc-title">Active & Pending</span>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span style="display:flex;align-items:center;gap:3px;font-size:9px;color:var(--green)">
+                  <span style="width:5px;height:5px;border-radius:50%;background:var(--green);display:inline-block;animation:bk 1.5s infinite"></span>Live
+                </span>
+                <span class="pc-action">See all →</span>
+              </div>
+            </div>
+            <div id="active-deals-list">
+              <div style="padding:24px 14px;text-align:center;font-size:12px;color:var(--mu)">No active deals yet · <span style="color:var(--blue);cursor:pointer" onclick="goTo('pg-create')">Create one →</span></div>
+            </div>
+          </div>
+
+          <!-- TX HISTORY -->
+          <div class="panel-card" style="flex:1;display:flex;flex-direction:column;min-height:180px">
+            <div class="pc-hd">
+              <span class="pc-title">Transaction History</span>
+              <span class="pc-action">Export →</span>
+            </div>
+            <div class="tx-head"><span>Pair</span><span>Deal ID</span><span>Amount</span><span>Date</span><span>Status</span></div>
+            <div id="tx-history-list" style="overflow-y:auto;flex:1">
+              <div style="padding:20px 14px;text-align:center;font-size:12px;color:var(--mu)">No history yet</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COL -->
+        <div class="right-col">
+          <div class="panel-card">
+            <div class="pc-hd"><span class="pc-title">Live Order Book</span><span class="pc-action">View all →</span></div>
+            <div class="ob-row"><span class="ob-rank">1</span><span class="ob-pair">SOL/USDC</span><span class="ob-sz bv">$4.2M</span><span class="ob-rep hi">91</span><button class="ob-btn" onclick="takeOB(this)">Take</button></div>
+            <div class="ob-row"><span class="ob-rank">2</span><span class="ob-pair">AGX/AGY</span><span class="ob-sz bv">$830K</span><span class="ob-rep hi">88</span><button class="ob-btn" onclick="takeOB(this)">Take</button></div>
+            <div class="ob-row"><span class="ob-rank">3</span><span class="ob-pair">JTO/SOL</span><span class="ob-sz bv">$1.1M</span><span class="ob-rep md">72</span><button class="ob-btn" onclick="takeOB(this)">Take</button></div>
+            <div class="ob-row"><span class="ob-rank">4</span><span class="ob-pair">WIF/USDC</span><span class="ob-sz bv">$290K</span><span class="ob-rep hi">95</span><button class="ob-btn" onclick="takeOB(this)">Take</button></div>
+          </div>
+          <div class="panel-card" style="flex:1">
+            <div class="pc-hd">
+              <span class="pc-title">Private TX Feed</span>
+              <span style="display:flex;align-items:center;gap:3px;font-size:9px;color:var(--green)"><span style="width:5px;height:5px;border-radius:50%;background:var(--green);display:inline-block;animation:bk 1.5s infinite"></span>Live</span>
+            </div>
+            <div id="live-feed">
+              <div style="padding:18px 13px;text-align:center;font-size:12px;color:var(--mu)">Feed will populate with activity</div>
+            </div>
+          </div>
+          <div class="panel-card">
+            <div class="pc-hd">
+              <span class="pc-title">Escrow Vault</span>
+              <span style="font-size:9px;font-weight:700;color:var(--amber)">Devnet</span>
+            </div>
+            <div class="vault-inner">
+              <div class="vault-row"><span class="vk">Your locked</span><span class="vv bv" id="vault-locked">$0</span></div>
+              <div class="vault-row"><span class="vk">Staking yield</span><span class="vv" style="color:var(--green)">+7.4% APY</span></div>
+              <div class="vault-row"><span class="vk">Contract</span><span class="vv" style="color:var(--green)">Verified ✓</span></div>
+              <div class="vault-row"><span class="vk">Umbra shield</span><span class="vv" style="color:var(--blue)">Active</span></div>
+              <div class="vault-row"><span class="vk">Vault addr</span><span class="vv" id="vault-addr" style="font-size:9px;color:var(--mu)">Loading…</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PAGE: CREATE DEAL ══════════ -->
+<div class="page" id="pg-create">
+  <div class="form-shell">
+    <div class="fw fi">
+      <button class="back-btn" onclick="goTo('pg-home')">← Back</button>
+      <div class="net-badge">⚡ Solana Devnet</div>
+      <span class="form-tag">Create Escrow</span>
+      <div class="form-title">New Private Deal</div>
+      <div class="form-sub">All fields encrypted before DB write. Amounts invisible on-chain without your viewing key.</div>
+      <div class="sdots"><div class="sd on" id="sd1"></div><div class="sd" id="sd2"></div><div class="sd" id="sd3"></div></div>
+
+      <!-- STEP 1 -->
+      <div id="cs1">
+        <div class="field">
+          <label>Deal Name / Reference</label>
+          <input type="text" id="deal-name" placeholder="e.g. SOL block purchase Q2" maxlength="60"/>
+          <div class="fhint">Internal only — stored encrypted in Supabase</div>
+        </div>
+        <div class="field-row">
+          <div>
+            <label>Your Role</label>
+            <select id="deal-role"><option value="seller">Seller (delivering)</option><option value="buyer">Buyer (receiving)</option></select>
+          </div>
+          <div>
+            <label>Counterparty Alias</label>
+            <input type="text" id="deal-counter" placeholder="@handle or alias"/>
+          </div>
+        </div>
+        <div class="tok-row" style="margin-bottom:13px">
+          <div class="field" style="margin:0"><label>You Deliver</label><input type="number" id="deal-amt" placeholder="1000000" min="1" step="any"/></div>
+          <div class="field" style="margin:0">
+            <label>Token</label>
+            <select id="deal-tok">
+              <option value="USDC">USDC</option>
+              <option value="USDT">USDT</option>
+                </select>
+          </div>
+        </div>
+        <div class="tok-row" style="margin-bottom:13px">
+          <div class="field" style="margin:0"><label>You Receive</label><input type="number" id="deal-ramt" placeholder="9843" step="any"/></div>
+          <div class="field" style="margin:0">
+            <label>Token</label>
+            <select id="deal-rtok">
+              <option value="USDT">USDT</option>
+              <option value="USDC">USDC</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Payment Window</label>
+          <div class="dur-grid">
+            <div class="dur-opt" onclick="selDur(this,'5m')">5 min</div>
+            <div class="dur-opt sel" onclick="selDur(this,'15m')">15 min</div>
+            <div class="dur-opt" onclick="selDur(this,'1h')">1 hr</div>
+            <div class="dur-opt" onclick="selDur(this,'24h')">24 hr</div>
+          </div>
+          <div class="fhint warn">Escrow auto-releases on expiry. Funds returned to originator.</div>
+        </div>
+        <div class="field">
+          <label>Deal Notes (optional)</label>
+          <textarea id="deal-notes" placeholder="Delivery terms, contact method, conditions…"></textarea>
+        </div>
+        <button class="btn-primary" onclick="toStep2()">Continue — Review & Stake →</button>
+      </div>
+
+      <!-- STEP 2 -->
+      <div id="cs2" style="display:none">
+        <div class="esc-box">
+          <div class="eb-dot"></div>
+          <div class="eb-txt">Your tokens will transfer from your wallet to the <strong>Aegis Vault</strong> (Edge Function-controlled keypair on devnet). Funds release automatically on confirmation or expiry. <strong>Non-custodial UX, custodial vault for hackathon.</strong></div>
+        </div>
+        <div class="sum-card">
+          <div class="sum-row"><span class="sk">Name</span><span class="sv" id="sv-name">—</span></div>
+          <div class="sum-row"><span class="sk">Deliver</span><span class="sv" id="sv-del">—</span></div>
+          <div class="sum-row"><span class="sk">Receive</span><span class="sv" id="sv-rec">—</span></div>
+          <div class="sum-row"><span class="sk">Window</span><span class="sv" id="sv-win">—</span></div>
+          <div class="sum-row"><span class="sk">Your wallet</span><span class="sv" id="sv-wallet" style="font-size:10px">—</span></div>
+          <div class="sum-row"><span class="sk">Network</span><span class="sv" style="color:var(--amber)">Solana Devnet</span></div>
+        </div>
+
+        <!-- REAL TX NOTE -->
+        <div class="warn-box">
+          <div class="wb-ico">🔗</div>
+          <div class="wb-txt">
+            <strong>Real wallet transaction required.</strong> Your wallet will prompt you to sign an SPL token transfer to the Aegis vault address. This is a real devnet transaction.
+            <br><br>
+            <strong>No wallet installed?</strong> Install <a href="https://phantom.app" target="_blank" style="color:var(--amber)">Phantom</a> for desktop or mobile to proceed.
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Vault Password</label>
+          <input type="password" id="vault-pass" placeholder="Min 8 chars · encrypts deal metadata"/>
+          <div class="fhint warn">Store offline. Cannot be recovered if lost.</div>
+        </div>
+        <button class="btn-primary" id="btn-lock" onclick="lockAndGenCode()">Lock Funds & Generate One-Time Code →</button>
+        <button class="btn-ghost" onclick="backS1()">← Back to terms</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PAGE: ONE-TIME CODE ══════════ -->
+<div class="page" id="pg-code">
+  <div class="code-box">
+    <div class="code-icon">🔐</div>
+    <div class="code-title">One-Time Deal Code</div>
+    <div class="code-sub">Funds locked on devnet. Share via Signal, DM, or SMS. Code unlocks deal on counterparty's end.</div>
+    <div class="warn-box">
+      <div class="wb-ico">⚠</div>
+      <div class="wb-txt"><strong>View and copy once only.</strong> Aegis never stores this code in plaintext. Navigating away doesn't destroy it (it's in Supabase) but the code itself won't re-display here.</div>
+    </div>
+    <div class="code-display">
+      <div class="code-str" id="cstr">AGS-████-████-████-████-████-████</div>
+      <div class="code-ov" id="cov" onclick="revealCode()">
+        <div class="co-tap">Tap to reveal</div>
+        <div class="co-w">Copy immediately after</div>
+      </div>
+    </div>
+    <div class="code-acts" id="cacts" style="display:none;flex-direction:row">
+      <button class="copy-btn" id="cbtn" onclick="copyCode()">Copy Code</button>
+    </div>
+    <div class="code-once" id="conce">Code revealed · Copy now and share securely.</div>
+    <div class="code-sum">
+      <div class="cs-row"><span class="csk">Deal ref</span><span class="csv" id="csn">—</span></div>
+      <div class="cs-row"><span class="csk">You deliver</span><span class="csv bv" id="csd">—</span></div>
+      <div class="cs-row"><span class="csk">You receive</span><span class="csv bv" id="csr">—</span></div>
+      <div class="cs-row"><span class="csk">Window</span><span class="csv" id="csw">—</span></div>
+      <div class="cs-row"><span class="csk">TX Signature</span><span class="csv" id="ctx-sig" style="font-size:9px">Pending…</span></div>
+      <div class="cs-row"><span class="csk">Escrow</span><span class="csv" style="color:var(--green)">Locked ✓</span></div>
+      <div class="cs-row"><span class="csk">Umbra</span><span class="csv" style="color:var(--blue)">Active</span></div>
+    </div>
+    <button class="btn-primary" onclick="goTo('pg-home')">← Back to Dashboard</button>
+  </div>
+</div>
+
+<!-- ══════════ PAGE: ENTER CODE ══════════ -->
+<div class="page" id="pg-enter-code">
+  <div class="form-shell">
+    <div class="fw fi">
+      <button class="back-btn" onclick="goTo('pg-home')">← Back</button>
+      <span class="form-tag">Use Deal Code</span>
+      <div class="form-title">Enter Your Code</div>
+      <div class="form-sub">Paste the one-time code from your counterparty. Deal terms load from Supabase — nothing stored locally.</div>
+      <div class="field" style="margin-top:8px">
+        <label>Deal Code</label>
+        <input type="text" id="code-inp" placeholder="AGS-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:'DM Mono',monospace;letter-spacing:.05em" oninput="this.value=this.value.toUpperCase()"/>
+        <div class="fhint">Paste exactly as shared · Case sensitive</div>
+      </div>
+      <div class="field">
+        <label>Your Wallet (connected)</label>
+        <input type="text" id="cpw" readonly style="background:rgba(255,255,255,.03);color:var(--mu);font-family:'DM Mono',monospace"/>
+      </div>
+      <div class="esc-box">
+        <div class="eb-dot"></div>
+        <div class="eb-txt">Deal data is <strong>fetched from Supabase</strong> using your code. Your wallet identity is verified locally. Amounts hidden until you confirm participation.</div>
+      </div>
+      <button class="btn-primary" id="btn-load" onclick="loadDeal()">Load Deal →</button>
+      <div id="code-err" style="display:none;margin-top:10px;padding:9px 12px;border-radius:7px;background:rgba(255,77,109,.07);border:1px solid rgba(255,77,109,.18);font-size:11px;color:var(--red)"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PAGE: DEAL VIEW ══════════ -->
+<div class="page" id="pg-deal">
+  <div class="form-shell">
+    <div class="deal-wrap">
+      <button class="back-btn" onclick="goTo('pg-home')">← Dashboard</button>
+      <div class="deal-card">
+        <div class="dc-hd">
+          <span class="dc-id" id="dv-id">Loading…</span>
+          <div class="sp sp-am"><div class="sp-dot blink"></div><span id="dv-status">Awaiting Your Stake</span></div>
+        </div>
+        <div class="timer-strip">
+          <span class="ts-lbl">Expires in</span>
+          <span class="ts-time" id="dv-timer">—:——</span>
+          <div class="ts-track"><div class="ts-bar" id="dv-bar" style="width:100%"></div></div>
+        </div>
+        <div class="dc-body">
+          <div class="dc-parties">
+            <div class="pb">
+              <div class="pb-lbl">Originator</div>
+              <div class="pb-name" id="dv-orig">—</div>
+              <div class="pb-addr" id="dv-orig-addr">Umbra: •••• ••• ••••</div>
+              <div class="pb-amt bv" id="dv-oamt">—</div>
+              <div class="pb-usd bv">Locked in escrow ✓</div>
+            </div>
+            <div class="dc-arrow">⇄</div>
+            <div class="pb">
+              <div class="pb-lbl">You (counterparty)</div>
+              <div class="pb-name" id="dv-cp">—</div>
+              <div class="pb-addr" id="dv-cp-addr">Your wallet</div>
+              <div class="pb-amt bv" id="dv-camt">—</div>
+              <div class="pb-usd bv">Required stake</div>
+            </div>
+          </div>
+          <div class="dc-tags">
+            <span class="ptag pt-b">Umbra Shielded</span>
+            <span class="ptag pt-g">MEV Protected</span>
+            <span class="ptag pt-p">SPL Escrow</span>
+            <span class="ptag pt-b">Devnet</span>
+          </div>
+          <div class="u-rail">
+            <div class="u-logo">Aegis</div>
+            <div class="u-s done"><div class="u-dot"></div>Originator locked</div>
+            <div class="u-sep">›</div>
+            <div class="u-s live"><div class="u-dot"></div>Your stake needed</div>
+            <div class="u-sep">›</div>
+            <div class="u-s pend"><div class="u-dot"></div>Atomic swap</div>
+            <div class="u-sep">›</div>
+            <div class="u-s pend"><div class="u-dot"></div>Settlement</div>
+          </div>
+          <div style="background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);border-radius:7px;padding:9px 11px">
+            <div style="font-size:8px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin-bottom:4px;color:var(--mu)">Notes</div>
+            <div id="dv-notes" style="color:var(--ow);font-size:11px">—</div>
+          </div>
+        </div>
+      </div>
+
+      <span class="form-tag" style="margin-top:4px">Your Action</span>
+      <div class="form-title" style="font-size:18px;margin-bottom:5px">Stake & Confirm</div>
+      <div class="form-sub" style="margin-bottom:12px">Lock your side. Your wallet will prompt to sign a real devnet transaction.</div>
+      <div class="field">
+        <label>Your Stake Amount</label>
+        <input type="text" id="cp-stake" readonly style="background:rgba(79,159,255,.05);border-color:rgba(79,159,255,.2);font-family:'DM Mono',monospace"/>
+      </div>
+      <div class="field">
+        <label>Vault Password</label>
+        <input type="password" id="cp-pass" placeholder="Authorise stake transaction"/>
+        <div class="fhint warn">Required to verify deal and confirm stake</div>
+      </div>
+      <div class="field">
+        <label>Upload Proof / Remark (optional)</label>
+        <div class="upload-zone" id="uzone">
+          <input type="file" accept="image/*,.pdf" onchange="handleFile(this)"/>
+          <div class="uz-ico">📎</div>
+          <div class="uz-txt"><strong>Click or drag</strong> · Image or PDF · Max 10MB</div>
+          <div class="uz-txt" style="font-size:9px;margin-top:2px">Encrypted before upload · Supabase Storage</div>
+          <div class="uz-prev" id="uzp"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Remark (optional)</label>
+        <textarea id="cp-rmk" placeholder="Message to originator…" style="height:55px"></textarea>
+      </div>
+      <div class="esc-box">
+        <div class="eb-dot"></div>
+        <div class="eb-txt">Staking triggers a real devnet TX. Funds held in vault until both parties confirm or window expires. <strong>Verify terms match before confirming.</strong></div>
+      </div>
+      <button class="btn-primary" id="btn-stake" onclick="confirmStake()">Lock My Stake & Confirm Deal →</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /shell -->
+<div class="toast" id="toast"></div>
+
+
+<script type="module" src="/src/main.ts"></script>
+
+</body>
+</html>

@@ -1,36 +1,45 @@
-# [Project name]
+# Aegis OTC
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A private escrow trading platform built on Solana. Users connect a wallet, create OTC deals with a one-time code, and lock funds via Umbra's shielded deposit — keeping amounts hidden from public view on-chain.
 
 ## Run & Operate
 
+- `pnpm --filter @workspace/aegis-otc run dev` — run the Aegis OTC frontend (Vite, reads `PORT`)
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Frontend: Vanilla TypeScript + HTML/CSS, built with Vite 7
+- Solana: `@solana/web3.js`, `@solana/spl-token`
+- Privacy: `@umbra-privacy/sdk` v4 — shielded deposits via `getPublicBalanceToEncryptedBalanceDirectDepositorFunction`
+- DB: Supabase (PostgreSQL) for deal storage
+- Wallets: Phantom, Solflare, Backpack
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/aegis-otc/index.html` — full app HTML + CSS (all styles inline)
+- `artifacts/aegis-otc/src/main.ts` — all app logic (wallet connect, deal flow, Umbra integration)
+- `artifacts/aegis-otc/vite.config.ts` — Vite config with `vite-plugin-node-polyfills` for Buffer/crypto
+- `artifacts/aegis-otc/package.json` — Solana + Umbra deps
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- **Vanilla TS, not React** — the app is plain DOM manipulation compiled by Vite; no React/Tailwind
+- **Umbra shielded deposit** — `sendEscrowTx` calls `getPublicBalanceToEncryptedBalanceDirectDepositorFunction` so amounts are encrypted on-chain, not a plain SOL/SPL transfer to the vault address
+- **`confidential: true`** on Umbra registration — enables confidential balance tracking
+- **Demo mode** — works without a wallet installed; all transactions are mocked client-side
+- **Buffer/process polyfills** — injected via `vite-plugin-node-polyfills` + manual globalThis assignment at top of main.ts
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Connect Wallet page (Phantom / Solflare / Backpack / demo mode)
+- Dashboard with active deals, rep score, TX history, order book
+- Create Deal flow (2-step: terms → lock funds via Umbra shielded deposit → one-time code)
+- Enter Code flow (counterparty loads deal by code, stakes their side)
+- Timer countdown, privacy rail indicator, blur-to-reveal amounts
 
 ## User preferences
 
@@ -38,7 +47,11 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Do NOT use `pnpm dev` at workspace root — use the workflow or `pnpm --filter @workspace/aegis-otc run dev`
+- The Umbra SDK peer requires `fastestsmallesttextencoderdecoder` — warnings are safe to ignore in dev
+- `vite-plugin-node-polyfills` must be version `^0.22.0` (v0.23+ dropped Vite 7 compat)
+- Vault pubkey: `GxwE7kQvsVMjJgowgK76w3THawhZcXRG93gSRTXXiTMe`
+- Supabase project: `xnkftrscydinmldngkff.supabase.co`
 
 ## Pointers
 
