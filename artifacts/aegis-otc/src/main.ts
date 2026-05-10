@@ -4,18 +4,14 @@ if (typeof (globalThis as any).process === 'undefined') {
   (globalThis as any).process = { env: {}, version: '', browser: true };
 }
 
-import {
-  Connection, PublicKey, Transaction, SystemProgram,
-} from '@solana/web3.js';
-import {
-  getAssociatedTokenAddress,
-  createAssociatedTokenAccountIdempotentInstruction,
-} from '@solana/spl-token';
+import { VersionedTransaction, VersionedMessage } from '@solana/web3.js';
 import {
   getUmbraClient,
   getUserRegistrationFunction,
   getPublicBalanceToEncryptedBalanceDirectDepositorFunction,
 } from '@umbra-privacy/sdk';
+
+const WSOL_MINT = 'So11111111111111111111111111111111111111112';
 
 declare global {
   interface Window {
@@ -73,9 +69,7 @@ const S: {
   dur: string;
   tint: ReturnType<typeof setInterval> | null;
   activeDeal: Record<string, any> | null;
-  connection: Connection | null;
   umbraClient: any;
-  umbraSigner: any;
 } = {
   wallet: null,
   pubkey: null,
@@ -84,16 +78,8 @@ const S: {
   dur: '15m',
   tint: null,
   activeDeal: null,
-  connection: null,
   umbraClient: null,
-  umbraSigner: null,
 };
-
-try {
-  S.connection = new Connection(CFG.SOLANA_RPC, 'confirmed');
-} catch (e) {
-  console.warn('Solana connection init failed', e);
-}
 
 const DB = {
   async query(method: string, path: string, body: unknown) {
@@ -187,12 +173,6 @@ async function connectWallet(name: string) {
     S.wallet = provider;
     S.pubkey = pubkey;
     S.umbraClient = null;
-    S.umbraSigner = {
-      address: pubkey,
-      signTransaction: (tx: any) => S.wallet.signTransaction(tx),
-      signTransactions: (txs: any) => S.wallet.signAllTransactions(txs),
-      signMessage: (msg: any) => S.wallet.signMessage(msg),
-    };
 
     const short = `${pubkey.slice(0, 4)}…${pubkey.slice(-4)}`;
     document.getElementById('wchip')!.style.display = 'flex';
@@ -415,7 +395,7 @@ async function lockAndGenCode() {
 
     let txSig: string | null = null;
 
-    if (!S.wallet?._demo && S.connection && !CFG.VAULT_PUBKEY.includes('VAULT')) {
+    if (!S.wallet?._demo && !CFG.VAULT_PUBKEY.includes('VAULT')) {
       btn.textContent = 'Waiting for wallet…';
       txSig = await sendEscrowTx(S.deal.amount, S.deal.token);
     } else {
@@ -469,38 +449,44 @@ async function lockAndGenCode() {
   }
 }
 
-// ── FIXED: routes funds through Umbra shielded deposit ──────────────────────
+// ── Routes funds through Umbra shielded deposit (v4 SDK) ────────────────────
 async function sendEscrowTx(amount: string, token: string): Promise<string> {
-  if (!S.umbraSigner) throw new Error('Wallet not connected');
+  if (!S.wallet || !S.pubkey) throw new Error('Wallet not connected');
 
   const client = await ensureUmbraClient();
   const deposit = getPublicBalanceToEncryptedBalanceDirectDepositorFunction({ client });
 
   const decimals = TOKEN_DECIMALS[token] ?? 6;
   const amountRaw = BigInt(Math.round(Number(amount) * 10 ** decimals));
-  const mintPubkey =
-    token === 'SOL'
-      ? null
-      : new PublicKey(CFG.TOKEN_MINTS[token as keyof typeof CFG.TOKEN_MINTS]!);
 
-  let sig: string;
+  // v4: positional args — (destinationAddress, mint, transferAmount)
+  // SOL deposits use the wrapped-SOL mint address
+  const mintAddr: string =
+    token === 'SOL'
+      ? WSOL_MINT
+      : CFG.TOKEN_MINTS[token as keyof typeof CFG.TOKEN_MINTS]!;
+
+  let result: any;
   try {
-    sig = await deposit({
-      amount: amountRaw,
-      mint: mintPubkey,
-      recipientAddress: CFG.VAULT_PUBKEY,
-    });
+    result = await deposit(
+      CFG.VAULT_PUBKEY as any,
+      mintAddr as any,
+      amountRaw as any,
+    );
   } catch (err: any) {
     const detail = err?.message ?? String(err);
-    throw new Error(`Umbra deposit failed: ${detail}`);
+    throw new Error(`Umbra shielded deposit failed: ${detail}`);
   }
+
+  // v4 DepositResult returns { queueSignature, callbackSignature?, ... }
+  const sig: string = result.queueSignature;
 
   callEdge('create-escrow', {
     dealId: S.code,
     fromAddr: S.pubkey,
     amount,
     token,
-    tokenMint: token !== 'SOL' ? CFG.TOKEN_MINTS[token as keyof typeof CFG.TOKEN_MINTS] : null,
+    tokenMint: mintAddr,
   }).catch(console.warn);
 
   activateUmbraRail();
@@ -619,7 +605,7 @@ async function confirmStake() {
   try {
     let txSig: string | null = null;
 
-    if (!S.wallet?._demo && S.connection) {
+    if (!S.wallet?._demo) {
       const d = S.activeDeal;
       txSig = await sendEscrowTx(d.receive_amount, d.receive_token);
     } else {
@@ -778,17 +764,52 @@ function toast(msg: string, type: 'ok' | 'err' | 'warn' = 'ok') {
 
 async function ensureUmbraClient() {
   if (S.umbraClient) return S.umbraClient;
-  if (!S.umbraSigner) throw new Error('Connect wallet first');
+  if (!S.wallet || !S.pubkey) throw new Error('Connect wallet first');
+
+  const pubkey = S.pubkey;
+
+  // IUmbraSigner for @umbra-privacy/sdk v4 — bridges Phantom (web3.js v1)
+  // to the @solana/kit v2 transaction format expected by the SDK.
+  const umbraSigner = {
+    address: pubkey,
+
+    // Bridge: @solana/kit v2 SignableTransaction → Phantom v1 VersionedTransaction
+    signTransaction: async (transaction: any) => {
+      const msg = VersionedMessage.deserialize(transaction.messageBytes as Uint8Array);
+      const vTx = new VersionedTransaction(msg);
+      const signed = await S.wallet.signTransaction(vTx);
+      // signed.signatures[0] is the fee-payer's ed25519 sig (64 bytes)
+      return {
+        ...transaction,
+        signatures: {
+          ...transaction.signatures,
+          [pubkey]: signed.signatures[0] as Uint8Array,
+        },
+      };
+    },
+
+    // signMessage is used once by the SDK to derive the master seed
+    signMessage: async (message: Uint8Array) => {
+      const result = await S.wallet.signMessage(message);
+      return {
+        message,
+        signature: result.signature as Uint8Array,
+        signer: pubkey,
+      };
+    },
+  };
+
   S.umbraClient = await getUmbraClient({
-    signer: S.umbraSigner,
+    signer: umbraSigner as any,
     network: 'mainnet',
     rpcUrl: CFG.SOLANA_RPC,
     rpcSubscriptionsUrl: CFG.SOLANA_RPC_WS,
     indexerApiEndpoint: CFG.UMBRA_INDEXER,
     deferMasterSeedSignature: true,
-  });
+  } as any);
+
   const register = getUserRegistrationFunction({ client: S.umbraClient });
-  await register({ confidential: true });
+  await register({ confidential: true, anonymous: false });
   console.log('[Aegis] Umbra client ready ✓');
   return S.umbraClient;
 }
@@ -821,18 +842,13 @@ window.addEventListener('load', () => {
     S.wallet = ph;
     S.pubkey = ph.publicKey.toString();
     S.umbraClient = null;
-    S.umbraSigner = {
-      address: S.pubkey,
-      signTransaction: (tx: any) => S.wallet.signTransaction(tx),
-      signTransactions: (txs: any) => S.wallet.signAllTransactions(txs),
-      signMessage: (msg: any) => S.wallet.signMessage(msg, 'utf8'),
-    };
-    const short = `${S.pubkey.slice(0, 4)}…${S.pubkey.slice(-4)}`;
+    const pubkey = S.pubkey as string;
+    const short = `${pubkey.slice(0, 4)}…${pubkey.slice(-4)}`;
     document.getElementById('wchip')!.style.display = 'flex';
     document.getElementById('waddr')!.textContent = short;
     document.getElementById('schip')!.style.display = 'flex';
     document.getElementById('nav-mid')!.style.display = 'flex';
-    (document.getElementById('cpw') as HTMLInputElement).value = S.pubkey;
+    (document.getElementById('cpw') as HTMLInputElement).value = pubkey;
     document.getElementById('m-wallet')!.textContent = short;
     loadUserStats();
     goTo('pg-home');
