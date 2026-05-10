@@ -463,9 +463,6 @@ async function lockAndGenCode() {
 async function sendEscrowTx(amount: string, token: string): Promise<string> {
   if (!S.wallet || !S.pubkey) throw new Error('Wallet not connected');
 
-  // Fire Umbra registration in background — don't await, don't block, don't error
-  ensureUmbraClient().catch(() => {});
-
   const conn = new Connection(CFG.SOLANA_RPC, 'confirmed');
   const fromPubkey = new PublicKey(S.pubkey);
   const vaultPubkey = new PublicKey(CFG.VAULT_PUBKEY);
