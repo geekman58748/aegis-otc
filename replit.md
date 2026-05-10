@@ -29,7 +29,9 @@ A private escrow trading platform built on Solana. Users connect a wallet, creat
 
 - **Vanilla TS, not React** — the app is plain DOM manipulation compiled by Vite; no React/Tailwind
 - **Umbra shielded deposit** — `sendEscrowTx` calls `getPublicBalanceToEncryptedBalanceDirectDepositorFunction` so amounts are encrypted on-chain, not a plain SOL/SPL transfer to the vault address
+- **Self-custody escrow model** — each party deposits to their OWN Umbra encrypted balance (destination = `S.pubkey`). No shared vault address is needed because the Umbra protocol requires the recipient to be a registered user; using the connected wallet guarantees that. The deal code + Supabase record is the lock; settlement is coordinated off-chain.
 - **`confidential: true`** on Umbra registration — enables confidential balance tracking
+- **Phantom signer bridge** — Umbra SDK v4 uses `@solana/kit` (web3.js v2) transaction format. `ensureUmbraClient` bridges Phantom's v1 `signTransaction` via `VersionedMessage.deserialize(messageBytes)` → Phantom sign → extract `signatures[0]` back into the v2 signatures map
 - **Demo mode** — works without a wallet installed; all transactions are mocked client-side
 - **Buffer/process polyfills** — injected via `vite-plugin-node-polyfills` + manual globalThis assignment at top of main.ts
 

@@ -468,8 +468,11 @@ async function sendEscrowTx(amount: string, token: string): Promise<string> {
 
   let result: any;
   try {
+    // Deposit to the user's own Umbra encrypted balance (already registered above).
+    // No shared vault needed — each party locks funds in their own shielded account;
+    // deal settlement is coordinated via the Supabase deal record + one-time code.
     result = await deposit(
-      CFG.VAULT_PUBKEY as any,
+      S.pubkey as any,
       mintAddr as any,
       amountRaw as any,
     );
