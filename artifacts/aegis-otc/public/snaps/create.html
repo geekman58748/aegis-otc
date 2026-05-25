@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Aegis — Create Deal</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#07070e;--w:#ffffff;--ow:#e2e2de;--mu:#5a5a6a;--dm:#1a1a2a;--glass:rgba(255,255,255,0.04);--gb:rgba(255,255,255,0.08);--gh:rgba(255,255,255,0.06);--blue:#4f9fff;--cyan:#00d4ff;--green:#2deba8;--amber:#f59e0b;--red:#ff4d6d;--nav-h:50px}
+html{font-size:13px}
+html,body{height:100%;background:var(--bg);color:var(--ow);font-family:'DM Sans',sans-serif;line-height:1.6;overflow:hidden}
+.bg{position:fixed;inset:0;pointer-events:none;z-index:0}
+.bg-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.015) 1px,transparent 1px);background-size:52px 52px}
+.bg-stars{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 12% 8%,rgba(255,255,255,.55) 0%,transparent 100%),radial-gradient(1.5px 1.5px at 68% 14%,rgba(255,255,255,.45) 0%,transparent 100%)}
+.bg-orb{position:absolute;border-radius:50%;filter:blur(100px)}
+.o1{width:800px;height:600px;bottom:-300px;left:10%;background:rgba(79,159,255,.055)}
+.o3{width:400px;height:280px;top:35%;left:-80px;background:rgba(167,139,250,.03)}
+.shell{position:relative;z-index:1;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+nav{height:var(--nav-h);display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--gb);background:rgba(7,7,14,.88);backdrop-filter:blur(28px);flex-shrink:0;gap:8px}
+.logo{display:flex;align-items:center;gap:9px;font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:var(--w);letter-spacing:-.02em}
+.logo-box{width:24px;height:24px;background:linear-gradient(135deg,rgba(79,159,255,.9),rgba(0,212,255,.7));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px}
+.nav-mid{display:flex;align-items:center;gap:2px;flex:1;justify-content:center}
+.ntab{padding:5px 12px;border-radius:6px;font-size:11.5px;font-weight:500;cursor:pointer;border:none;background:none;font-family:'DM Sans',sans-serif;color:var(--mu)}
+.ntab.on{color:var(--w);background:rgba(255,255,255,.07)}
+.nav-right{display:flex;align-items:center;gap:8px}
+.wallet-chip{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:7px;background:var(--glass);border:1px solid var(--gb);font-size:11px;font-family:'DM Mono',monospace;color:var(--ow)}
+.wdot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+.shield-chip{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:7px;background:rgba(45,235,168,.08);border:1px solid rgba(45,235,168,.17);font-size:10px;font-weight:700;color:var(--green)}
+.page{display:flex;flex:1;overflow-y:auto}
+.form-shell{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:24px 20px;overflow-y:auto}
+.fw{width:100%;max-width:490px}
+.back-btn{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--mu);cursor:pointer;margin-bottom:18px;background:none;border:none;padding:0;font-family:'DM Sans',sans-serif}
+.net-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:4px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.18);font-size:9px;font-weight:700;color:var(--amber);margin-bottom:8px}
+.form-tag{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(79,159,255,.8);margin-bottom:7px;display:block}
+.form-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--w);letter-spacing:-.03em;margin-bottom:5px}
+.form-sub{font-size:12px;color:var(--mu);line-height:1.65;margin-bottom:18px}
+.sdots{display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:16px}
+.sd{width:5px;height:5px;border-radius:50%;background:var(--dm)}
+.sd.on{background:var(--blue);box-shadow:0 0 6px var(--blue)}
+.field{margin-bottom:13px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px}
+.tok-row{display:grid;grid-template-columns:2fr 1fr;gap:9px;margin-bottom:13px}
+label{display:block;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);margin-bottom:5px}
+input,select,textarea{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--gb);border-radius:8px;padding:9px 11px;font-size:12px;color:var(--ow);font-family:'DM Sans',sans-serif;outline:none;-webkit-appearance:none;appearance:none}
+input::placeholder,textarea::placeholder{color:var(--mu)}
+select option{background:#0c0c1a;color:var(--ow)}
+textarea{resize:none;height:68px;line-height:1.55}
+.fhint{font-size:9.5px;color:var(--mu);margin-top:4px}
+.fhint.warn{color:rgba(245,158,11,.75)}
+.dur-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.dur-opt{padding:8px 4px;border-radius:7px;background:var(--glass);border:1px solid var(--gb);text-align:center;cursor:pointer;font-size:11px;font-weight:600;color:var(--mu)}
+.dur-opt.sel{background:rgba(79,159,255,.11);border-color:rgba(79,159,255,.32);color:var(--blue)}
+.btn-primary{width:100%;padding:12px;border-radius:9px;background:var(--w);color:#07070e;border:none;font-family:'Syne',sans-serif;font-size:13px;font-weight:800;cursor:pointer;letter-spacing:-.01em}
+</style>
+</head>
+<body>
+<div class="bg"><div class="bg-grid"></div><div class="bg-stars"></div><div class="bg-orb o1"></div><div class="bg-orb o3"></div></div>
+<div class="shell">
+<nav>
+  <div class="logo"><div class="logo-box">🛡</div>Aegis</div>
+  <div class="nav-mid">
+    <button class="ntab">Dashboard</button>
+    <button class="ntab on">Create Deal</button>
+    <button class="ntab">Use Code</button>
+  </div>
+  <div class="nav-right">
+    <div class="wallet-chip"><div class="wdot"></div><span>ABcd…4f9e</span></div>
+    <div class="shield-chip">🛡 Shielded</div>
+  </div>
+</nav>
+<div class="page">
+  <div class="form-shell">
+    <div class="fw">
+      <button class="back-btn">← Back</button>
+      <div class="net-badge">⚡ Solana Devnet</div>
+      <span class="form-tag">Create Escrow</span>
+      <div class="form-title">New Private Deal</div>
+      <div class="form-sub">All fields encrypted before DB write. Amounts invisible on-chain without your viewing key.</div>
+      <div class="sdots"><div class="sd on"></div><div class="sd"></div><div class="sd"></div></div>
+      <div class="field">
+        <label>Deal Name / Reference</label>
+        <input type="text" placeholder="e.g. SOL block purchase Q2" value="SOL block purchase Q2"/>
+        <div class="fhint">Internal only — stored encrypted in Supabase</div>
+      </div>
+      <div class="field-row">
+        <div>
+          <label>Your Role</label>
+          <select><option>Seller (delivering)</option></select>
+        </div>
+        <div>
+          <label>Counterparty Alias</label>
+          <input type="text" placeholder="@handle or alias" value="@defi_whale"/>
+        </div>
+      </div>
+      <div class="tok-row">
+        <div class="field" style="margin:0"><label>You Deliver</label><input type="number" placeholder="1000000" value="50000"/></div>
+        <div class="field" style="margin:0"><label>Token</label><select><option>USDC</option><option>USDT</option></select></div>
+      </div>
+      <div class="tok-row">
+        <div class="field" style="margin:0"><label>You Receive</label><input type="number" placeholder="9843" value="49850"/></div>
+        <div class="field" style="margin:0"><label>Token</label><select><option>USDT</option><option>USDC</option></select></div>
+      </div>
+      <div class="field">
+        <label>Payment Window</label>
+        <div class="dur-grid">
+          <div class="dur-opt">5 min</div>
+          <div class="dur-opt sel">15 min</div>
+          <div class="dur-opt">1 hr</div>
+          <div class="dur-opt">24 hr</div>
+        </div>
+        <div class="fhint warn">Escrow auto-releases on expiry. Funds returned to originator.</div>
+      </div>
+      <button class="btn-primary">Continue — Review & Stake →</button>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>
